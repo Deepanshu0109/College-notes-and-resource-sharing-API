@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>College Notes & Resources</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root { --primary:#2563eb; --danger:#ef4444; }
+    body { font-family: Segoe UI, Arial, sans-serif; max-width: 900px; margin: 40px auto; padding: 0 20px; background:#f9fafb; color:#333;}
+    h1 { text-align:center; color:var(--primary); margin:0 0 6px }
+    .subtitle { text-align:center; color:#555; margin-bottom:20px; font-size:14px }
+    .card { background:#fff; border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,.06); padding:16px; margin-bottom:16px }
+    form { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    form input, form textarea, form button { padding:10px; font-size:15px; border:1px solid #ddd; border-radius:8px; }
+    form textarea { grid-column: 1 / -1; min-height:80px; resize:vertical }
+    form button { background:var(--primary); color:#fff; border:none; cursor:pointer }
+    form button:hover { filter:brightness(.95) }
+    .toolbar { display:flex; gap:10px; align-items:center; }
+    .toolbar input { flex:1; }
+    table { width:100%; border-collapse:collapse; background:#fff; border-radius:10px; overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,.06); }
+    th, td { padding:12px; border-bottom:1px solid #eee; text-align:left }
+    th { background:#f3f4f6; color:#444 }
+    tr:hover { background:#fafafa }
+    .btn { padding:6px 10px; border:none; border-radius:6px; cursor:pointer }
+    .btn-del { background:var(--danger); color:#fff }
+    .btn-link { background:#e5e7eb }
+    .right { text-align:right; }
+    footer { text-align:center; color:#666; margin:20px 0; font-size:13px }
+  </style>
+</head>
+<body>
+  <h1>📚 College Notes & Resources</h1>
+  <div class="subtitle">Django (ORM) + FastAPI (API) + Plain HTML/JS</div>
+
+  <div class="card">
+    <form id="note-form">
+      <input id="title" placeholder="Title (e.g., DSA Cheatsheet)" maxlength="100" required />
+      <input id="subject" placeholder="Subject (e.g., CS, Maths)" maxlength="50" required />
+      <input id="url" type="url" placeholder="Resource URL (Drive/YouTube)" required />
+      <textarea id="description" placeholder="Short description (optional)"></textarea>
+      <button type="submit">Add Resource</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="toolbar">
+      <input id="search" placeholder="Search by title/subject/description..." />
+      <button id="searchBtn" class="btn">Search</button>
+      <button id="clearBtn" class="btn">Clear</button>
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr><th>ID</th><th>Title</th><th>Subject</th><th>Added</th><th class="right">Actions</th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <footer>© 2025 College Notes — Class Demo</footer>
+
+  <script>
+    const API = ""; // same origin (served by FastAPI)
+
+    const el = (id) => document.getElementById(id);
+
+    async function listNotes() {
+      const r = await fetch(`${API}/notes/`);
+      return await r.json();
+    }
+
+    async function renderNotes(data) {
+      const tbody = el("rows");
+      tbody.innerHTML = "";
+      data.forEach(n => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${n.id}</td>
+          <td>${n.title}<div style="color:#666;font-size:12px">${n.description ?? ""}</div></td>
+          <td>${n.subject}</td>
+          <td>${new Date(n.created_at).toLocaleString()}</td>
+          <td class="right">
+            <a class="btn btn-link" href="${n.url}" target="_blank" rel="noopener">Open</a>
+            <button class="btn btn-del" data-id="${n.id}">Delete</button>
+          </td>
+        `;
+        tr.querySelector(".btn-del").onclick = async () => {
+          await fetch(`${API}/notes/${n.id}/`, { method: "DELETE" });
+          await refresh();
+        };
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function refresh() {
+      const data = await listNotes();
+      await renderNotes(data);
+    }
+
+    el("note-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const body = {
+        title: el("title").value.trim(),
+        subject: el("subject").value.trim(),
+        url: el("url").value.trim(),
+        description: el("description").value.trim() || null,
+      };
+      if (!body.title || !body.subject || !body.url) return;
+      await fetch(`${API}/notes/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      e.target.reset();
+      await refresh();
+    });
+
+    el("searchBtn").onclick = async () => {
+      const q = el("search").value.trim();
+      if (!q) return refresh();
+      const r = await fetch(`${API}/notes/search/?q=${encodeURIComponent(q)}`);
+      const data = await r.json();
+      await renderNotes(data);
+    };
+
+    el("clearBtn").onclick = async () => {
+      el("search").value = "";
+      await refresh();
+    };
+
+    refresh();
+  </script>
+</body>
+</html>
